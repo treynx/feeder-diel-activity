@@ -94,30 +94,41 @@ obs <- make_occasions(P, 60) %>% group_by(species, Time) %>%
 mid_sun <- sun_times(as.Date("2026-12-01"), lat, lon)
 hr <- function(x) hour(x) + minute(x) / 60
 sr <- hr(mid_sun$sunrise); ss <- hr(mid_sun$sunset)
-labs_sp <- diag_tab %>% filter(block == 60) %>%
-  mutate(lab = paste0(species, "\n(", recode(best_model, two_peak = "two peak model",
-                      one_peak = "one peak model", null = "no pattern"), ")")) %>%
-  select(species, lab)
-fig <- ggplot(filter(pred_tab, block == 60, hour <= 24) %>% left_join(labs_sp, by = "species"), aes(hour, fit)) +
+sci <- c("Blue Jay" = "Cyanocitta cristata", "Carolina Chickadee" = "Poecile carolinensis",
+         "House Finch" = "Haemorhous mexicanus", "House Sparrow" = "Passer domesticus",
+         "Northern Cardinal" = "Cardinalis cardinalis", "Red-winged Blackbird" = "Agelaius phoeniceus")
+# panel titles: common name in bold, scientific name in italics (plotmath)
+labs_sp <- tibble(species = P$focal) %>%
+  mutate(lab = paste0('atop(bold("', species, '"), italic("', sci[species], '"))'))
+best60 <- unique(filter(diag_tab, block == 60)$best_model)
+model_note <- if (identical(best60, "two_peak"))
+  "For every species the two peak model (24 and 12 hour terms) had the lowest AIC, so all curves are from that model." else
+  "Curves are from the model with the lowest AIC for each species (see diel_model_comparison.csv)."
+hour_lab <- function(x) sprintf("%02d:00", as.integer(x))
+fig <- ggplot(filter(pred_tab, block == 60) %>% left_join(labs_sp, by = "species"), aes(hour, fit)) +
   annotate("rect", xmin = 0, xmax = sr, ymin = -Inf, ymax = Inf, fill = "grey90") +
   annotate("rect", xmin = ss, xmax = 24, ymin = -Inf, ymax = Inf, fill = "grey90") +
   geom_point(data = obs %>% mutate(Time = Time + 0.5) %>% left_join(labs_sp, by = "species"),
              aes(Time, prop), colour = "grey45", size = 1.2) +
   geom_ribbon(aes(ymin = low, ymax = high), fill = "#1e466e", alpha = 0.25) +
   geom_line(colour = "#1e466e", linewidth = 0.9) +
-  facet_wrap(~ lab, ncol = 3) +
-  scale_x_continuous(breaks = seq(0, 24, 6), limits = c(0, 24), expand = c(0.01, 0)) +
+  facet_wrap(~ lab, ncol = 3, labeller = label_parsed) +
+  scale_x_continuous(breaks = seq(0, 24, 6), labels = hour_lab, limits = c(0, 24), expand = c(0.01, 0)) +
   scale_y_continuous(limits = c(0, 1)) +
-  labs(x = "Hour of day (Central time)",
+  labs(x = "Time of day (Central time)",
        y = "Probability of at least one visit in the hour",
-       caption = paste0("One feeder, Stillwater OK, ", length(P$good_days),
-                        " days between Nov 15 and Dec 13, 2026. Random intercept for day.\n",
-                        "Lines and bands: model estimate and 95% interval for a typical day. ",
-                        "Points: share of days with a visit.\nBoth are placed at the middle of each hour. Grey: night (sunset to sunrise) on Dec 1.")) +
+       caption = paste0("One feeder, Stillwater OK. ", length(P$good_days), " of ", nrow(P$effort),
+                        " camera days (", format(min(P$effort$date), "%b %d"), " to ", format(max(P$effort$date), "%b %d, %Y"),
+                        ") passed the gap rule; all fall between ", format(min(P$good_days), "%b %d"),
+                        " and ", format(max(P$good_days), "%b %d"), ".\n", model_note,
+                        " Random intercept for day.\nLines and bands: model estimate and 95% interval for a typical day. ",
+                        "Points: share of days with a visit. Both at the middle of each hour.\n",
+                        "Grey: night (sunset to sunrise) on Dec 1.")) +
   theme_minimal(base_size = 11) +
-  theme(panel.grid.minor = element_blank(), panel.spacing.x = unit(1.2, "lines"), strip.text = element_text(face = "bold"),
+  theme(panel.grid.minor = element_blank(), panel.spacing.x = unit(2.6, "lines"), plot.margin = margin(8, 22, 8, 8),
+        strip.text = element_text(size = 10.5),
         plot.caption = element_text(hjust = 0, colour = "grey30"))
-ggsave("results/figure_diel_activity.png", fig, width = 9, height = 6.2, dpi = 300, bg = "white")
+ggsave("results/figure_diel_activity.png", fig, width = 9.5, height = 6.8, dpi = 300, bg = "white")
 
 saveRDS(list(P = P, diel = diel, timing = timing, tm = tm, wx_tab = wx_tab), "results/all_results.rds")
 writeLines(capture.output(sessionInfo()), "results/session_info.txt")

@@ -133,7 +133,9 @@ fit_diel <- function(occ, species_list, block) {
       resid_lag1_cor = cor(lag1$a, lag1$b),
       peaks = pk$peaks, dips = pk$dips)
     aic[[sp]] <- a
-    nd <- data.frame(Time = seq(0, 24, length.out = 289))
+    # predict from half a block before midnight so the curve, placed at block
+    # middles, covers the whole day from 00:00 to 24:00
+    nd <- data.frame(Time = seq(-block / 120, 24 - block / 120, length.out = 289))
     e <- GLMMadaptive::effectPlotData(mb, nd, marginal = FALSE)
     # 'hour' is the middle of the block, used for plotting
     pred[[sp]] <- tibble(species = sp, block = block, model = best, Time = e$Time,
