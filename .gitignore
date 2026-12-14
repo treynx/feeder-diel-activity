@@ -1,0 +1,15 @@
+# Weather data are not shared here (see README for how to download them)
+weather/*
+!weather/README.md
+# Outputs that the scripts create
+analysis/results/
+analysis/id_check/id_check_sheet.csv
+analysis/id_check/id_check_results_by_label.csv
+*.log
+# Videos and system files
+videos/
+*.mp4
+.DS_Store
+.Rhistory
+.RData
+.Rproj.user/
